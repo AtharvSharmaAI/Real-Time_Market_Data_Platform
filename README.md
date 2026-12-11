@@ -19,14 +19,20 @@ flowchart LR
 
 ## Results
 
-Chaos and resilience experiments executed via `python -m chaos.runner`:
+Chaos and resilience experiments executed via `python -m chaos.runner` (outputs saved to `experiments/*/results.json`):
 
-| Experiment | Fault Injected | Key Outcome | Recovery Time |
-| --- | --- | --- | --- |
-| `processor_kill` | Stopped `processor` service | Accrued 1,500 events lag; **0 events lost** (at-least-once verified) | 30.0s |
-| `traffic_burst` | 5x traffic burst (500 events/sec for 10s) | Peak consumer lag: 3,500 events; returned to 100 events/sec baseline | 70.0s |
-| `bad_data` | 150 malformed + 75 duplicate events | 150 routed to DLQ, 75 duplicates dropped, 1,275 normal events processed | — |
-| `late_events` | 300 events with 8–10s lateness | All 300 late events dropped (exceeded 3s watermark); 1,700 normal events accepted | — |
+| Experiment | Fault & Parameters | Peak / Lag Impact | Data Integrity | Recovery Time |
+| --- | --- | --- | --- | --- |
+| `01_processor_kill` | Stopped `processor` for 15s | Lag grew to **1,500 events** | **0 events lost** (at-least-once verified) | 30.0s |
+| `02_traffic_burst` | 5× burst (100 → **500 events/s** for 10s) | Max consumer lag: **3,500 events** | Returned to 100 events/s baseline | 70.0s |
+| `03_bad_data` | 1,500 events (10% malformed, 5% duplicate, 15s) | 150 malformed + 75 duplicates injected | **150** routed to DLQ, **75** deduplicated, **0** corruption leaks | — |
+| `04_late_events` | 2,000 events (15% late by 8–10s, 20s) | 300 late events detected | **300** dropped (exceeded **3.0s** watermark), 1,700 accepted | — |
+
+### Live Observability (Prometheus PromQL)
+With the FastAPI backend (`/metrics`) and Prometheus (`http://localhost:9090`) running, you can query live throughput and latency directly in the Prometheus **Graph** tab:
+- **API request rate (req/s):** `rate(marketflow_api_requests_total[1m])`
+- **95th-percentile API latency (s):** `histogram_quantile(0.95, rate(marketflow_api_request_duration_seconds_bucket[1m]))`
+- **Scrape target health:** `up{job="market-data-api"}`
 
 ## Getting Started
 
