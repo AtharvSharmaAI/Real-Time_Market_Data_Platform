@@ -56,7 +56,12 @@ export default function AnomalyPanel({ anomalies = [] }) {
                   </span>
                 </div>
                 <div style={{ fontSize: '0.75rem', color: '#64748B', marginTop: '4px' }}>
-                  Processed: {new Date(anom.processed_at).toLocaleTimeString()}
+                  Processed: {(() => {
+                    const raw = anom.processed_at || anom.detected_at || anom.event_time || anom.timestamp;
+                    if (!raw) return '—';
+                    const d = new Date(raw);
+                    return Number.isNaN(d.getTime()) ? String(raw) : d.toLocaleTimeString();
+                  })()}
                 </div>
               </div>
               <div style={{ textAlign: 'right' }}>

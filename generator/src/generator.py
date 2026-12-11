@@ -113,7 +113,8 @@ if __name__ == "__main__":
                 print(json.dumps(event))
             
             # Control rate based on baseline_rate configuration
-            sleep_time = 1.0 / float(gen.config.baseline_rate) if gen.config.baseline_rate else 0.05
+            baseline_rate = getattr(gen.config, "baseline_rate", None)
+            sleep_time = 1.0 / float(baseline_rate) if baseline_rate else 0.05
             time.sleep(sleep_time)
             
         if producer:

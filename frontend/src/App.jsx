@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Dashboard from './pages/Dashboard';
 import Anomalies from './pages/Anomalies';
+import Simulation from './pages/Simulation';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState('dashboard');
@@ -61,13 +62,30 @@ export default function App() {
             >
               Anomaly Center
             </button>
+            <button
+              onClick={() => setCurrentTab('simulation')}
+              style={{
+                background: currentTab === 'simulation' ? 'rgba(56, 189, 248, 0.1)' : 'transparent',
+                border: 'none',
+                color: currentTab === 'simulation' ? '#38BDF8' : '#94A3B8',
+                padding: '8px 16px',
+                borderRadius: '8px',
+                cursor: 'pointer',
+                fontWeight: 600,
+                transition: 'all 0.2s'
+              }}
+            >
+              Simulation
+            </button>
           </div>
         </div>
       </nav>
 
       {/* Main Content */}
       <main>
-        {currentTab === 'dashboard' ? <Dashboard /> : <Anomalies />}
+        {currentTab === 'dashboard' && <Dashboard />}
+        {currentTab === 'anomalies' && <Anomalies />}
+        {currentTab === 'simulation' && <Simulation />}
       </main>
     </div>
   );

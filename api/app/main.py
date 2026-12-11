@@ -28,6 +28,7 @@ from api.app.routes.health import router as health_router
 from api.app.routes.trades import router as trades_router
 from api.app.routes.vwap import router as vwap_router
 from api.app.routes.anomalies import router as anomalies_router
+from api.app.routes.simulation import router as simulation_router
 from api.app.database import check_connection
 
 @asynccontextmanager
@@ -66,6 +67,7 @@ app.include_router(health_router, prefix="/health", tags=["Health"])
 app.include_router(trades_router, prefix="/trades", tags=["Trades"])
 app.include_router(vwap_router, prefix="/vwap", tags=["VWAP"])
 app.include_router(anomalies_router, prefix="/anomalies", tags=["Anomalies"])
+app.include_router(simulation_router, prefix="/simulation", tags=["Simulation"])
 
 @app.get("/")
 async def root():
@@ -74,6 +76,39 @@ async def root():
         "version": settings.APP_VERSION,
         "docs_url": "/docs"
     }
+
+import time
+from fastapi import Request, Response
+from prometheus_client import CONTENT_TYPE_LATEST, CollectorRegistry, Counter, Histogram, generate_latest
+
+METRICS_REGISTRY = CollectorRegistry()
+REQUEST_COUNT = Counter(
+    "marketflow_api_requests_total",
+    "Total HTTP requests to the MarketFlow API",
+    ["method", "path", "status"],
+    registry=METRICS_REGISTRY,
+)
+REQUEST_LATENCY = Histogram(
+    "marketflow_api_request_duration_seconds",
+    "HTTP request latency in seconds",
+    ["method", "path"],
+    registry=METRICS_REGISTRY,
+)
+
+@app.middleware("http")
+async def prometheus_middleware(request: Request, call_next):
+    if request.url.path == "/metrics":
+        return await call_next(request)
+    start = time.perf_counter()
+    response = await call_next(request)
+    elapsed = time.perf_counter() - start
+    REQUEST_COUNT.labels(request.method, request.url.path, str(response.status_code)).inc()
+    REQUEST_LATENCY.labels(request.method, request.url.path).observe(elapsed)
+    return response
+
+@app.get("/metrics")
+async def metrics():
+    return Response(content=generate_latest(METRICS_REGISTRY), media_type=CONTENT_TYPE_LATEST)
 
 if __name__ == "__main__":
     import uvicorn

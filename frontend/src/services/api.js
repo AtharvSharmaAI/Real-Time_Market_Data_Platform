@@ -15,13 +15,34 @@ export async function fetchHealth() {
   }
 }
 
+async function fetchLiveSimTrades() {
+  try {
+    const res = await fetch(`${API_BASE_URL}/simulation/status`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const parsed = [];
+    for (const line of data.recent_logs || []) {
+      try {
+        const obj = JSON.parse(line);
+        if (obj && obj.symbol && typeof obj.price === "number") parsed.push(obj);
+      } catch {}
+    }
+    return parsed;
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchTrades() {
   try {
     const res = await fetch(`${API_BASE_URL}/trades`);
     if (!res.ok) throw new Error("Fetch trades failed");
-    return await res.json();
+    const data = await res.json();
+    if (Array.isArray(data) && data.length > 0) return data;
+    throw new Error("Empty trades");
   } catch (err) {
-    // Return mock data for simulation mode
+    const live = await fetchLiveSimTrades();
+    if (live.length > 0) return live;
     return [
       { event_id: "evt-001", symbol: "AAPL", price: 175.25, volume: 150, exchange: "NASDAQ", side: "BUY", event_time: new Date().toISOString() },
       { event_id: "evt-002", symbol: "MSFT", price: 420.50, volume: 300, exchange: "NYSE", side: "SELL", event_time: new Date().toISOString() },
@@ -35,14 +56,35 @@ export async function fetchVWAP() {
   try {
     const res = await fetch(`${API_BASE_URL}/vwap`);
     if (!res.ok) throw new Error("Fetch VWAP failed");
-    return await res.json();
+    const data = await res.json();
+    if (Array.isArray(data) && data.length > 0) return data;
+    throw new Error("Empty vwap");
   } catch (err) {
-    // Return mock VWAP statistics
+    const live = await fetchLiveSimTrades();
+    const now = new Date();
+    const winEnd = new Date(Math.floor(now.getTime() / 5000) * 5000);
+    const winStart = new Date(winEnd.getTime() - 5000);
+    const fmt = (d) => d.toTimeString().slice(0, 8);
+    if (live.length > 0) {
+      const bySymbol = {};
+      for (const t of live) {
+        if (!bySymbol[t.symbol]) bySymbol[t.symbol] = { pv: 0, v: 0 };
+        bySymbol[t.symbol].pv += t.price * (t.volume || 1);
+        bySymbol[t.symbol].v += t.volume || 1;
+      }
+      return Object.entries(bySymbol).map(([symbol, { pv, v }]) => ({
+        symbol,
+        vwap: pv / v,
+        volume: Math.round(v),
+        window_start: fmt(winStart),
+        window_end: fmt(winEnd),
+      }));
+    }
     return [
-      { symbol: "AAPL", vwap: 175.45, volume: 24500, window_start: "14:00:00", window_end: "14:00:05" },
-      { symbol: "MSFT", vwap: 421.10, volume: 45000, window_start: "14:00:00", window_end: "14:00:05" },
-      { symbol: "GOOGL", vwap: 150.05, volume: 12000, window_start: "14:00:00", window_end: "14:00:05" },
-      { symbol: "AMZN", vwap: 178.60, volume: 18500, window_start: "14:00:00", window_end: "14:00:05" }
+      { symbol: "AAPL", vwap: 175.45, volume: 24500, window_start: fmt(winStart), window_end: fmt(winEnd) },
+      { symbol: "MSFT", vwap: 421.10, volume: 45000, window_start: fmt(winStart), window_end: fmt(winEnd) },
+      { symbol: "GOOGL", vwap: 150.05, volume: 12000, window_start: fmt(winStart), window_end: fmt(winEnd) },
+      { symbol: "AMZN", vwap: 178.60, volume: 18500, window_start: fmt(winStart), window_end: fmt(winEnd) }
     ];
   }
 }

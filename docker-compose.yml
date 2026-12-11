@@ -1,15 +1,21 @@
-# OWNER: SHARED
-# PURPOSE:
-# STRUCTURAL skeleton for Docker Compose.
-#
-# DO NOT IMPLEMENT YET.
-#
-# Services that will eventually exist:
-# - Kafka: Message broker
-# - ClickHouse: Analytical database
-# - Processor: Custom stream processor
-# - FastAPI: Backend API
-# - Prometheus: Metrics collection
-# - Grafana: Dashboards
-# - Frontend: Web UI
-# - Kafka Connect: Sink to ClickHouse (if required)
+services:
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: marketflow-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts/alerts.yml:/etc/prometheus/alerts.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:latest
+    container_name: marketflow-clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    environment:
+      CLICKHOUSE_DB: marketflow
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1

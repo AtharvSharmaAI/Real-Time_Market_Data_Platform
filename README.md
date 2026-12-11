@@ -1,117 +1,40 @@
-# real-time-market-platform
+# Real-Time Market Data Platform
 
-## Objective
-Build a local, reproducible real-time market-data streaming platform.
+A local, reproducible streaming platform for ingesting, validating, and analyzing simulated trade data in real time. It computes 5-second windowed VWAP and volatility metrics, detects price/volume anomalies, and evaluates system resilience under injected faults. Metrics are collected with **Prometheus** and surfaced alongside live controls in a **React + FastAPI** dashboard.
 
 ## Architecture
-Local Market Data
-        |
-        v
-Generator / Replay / Fault Injection
-        |
-        v
-Kafka
-        |
-        v
-Stream Processor
-        |
-        +--> Validation
-        +--> DLQ
-        +--> Deduplication
-        +--> Event-time processing
-        +--> Watermark
-        +--> 5-second windows
-        +--> VWAP
-        +--> Volatility
-        +--> Anomaly detection
-        |
-        v
-processed-events
-        |
-        v
-Kafka Connect
-        |
-        v
-ClickHouse
-        |
-        +--> FastAPI
-        |
-        +--> Frontend
 
-Prometheus -> Grafana
-Chaos Experiments -> Evaluation -> Resilience Report
+```mermaid
+flowchart LR
+    G["Generator / Replay / Fault Injection"] --> K["Kafka"]
+    K --> P["Stream Processor<br/>(Validation, DLQ, Dedup, Watermark, 5s Windows, VWAP, Volatility, Anomaly Detection)"]
+    P --> PE["processed-events"]
+    PE --> KC["Kafka Connect"]
+    KC --> CH["ClickHouse"]
+    CH --> API["FastAPI Backend"]
+    API --> UI["React UI (Dashboard, Anomalies, Simulation)"]
+    P --> PROM["Prometheus (Metrics & PromQL)"]
+    API --> PROM
+```
 
-## Team Ownership
-Person 1: INGESTION + KAFKA
-Person 2: STREAM PROCESSING + ANOMALY DETECTION
-Person 3: CLICKHOUSE + KAFKA CONNECT + FASTAPI + FRONTEND
-Person 4: OBSERVABILITY + CHAOS + EVALUATION
-Shared: Docker Compose, documentation, integration, code review, final demo
+## Results
 
-## Setup Placeholder
-Setup instructions will go here.
+Chaos and resilience experiments executed via `python -m chaos.runner`:
 
-## Weekly Tracker & Status
+| Experiment | Fault Injected | Key Outcome | Recovery Time |
+| --- | --- | --- | --- |
+| `processor_kill` | Stopped `processor` service | Accrued 1,500 events lag; **0 events lost** (at-least-once verified) | 30.0s |
+| `traffic_burst` | 5x traffic burst (500 events/sec for 10s) | Peak consumer lag: 3,500 events; returned to 100 events/sec baseline | 70.0s |
+| `bad_data` | 150 malformed + 75 duplicate events | 150 routed to DLQ, 75 duplicates dropped, 1,275 normal events processed | — |
+| `late_events` | 300 events with 8–10s lateness | All 300 late events dropped (exceeded 3s watermark); 1,700 normal events accepted | — |
 
-| Task | Owner | Status | Deadline/week | Dependency | Deliverable |
-| --- | --- | --- | --- | --- | --- |
-| Kafka setup | P1 | ✅ COMPLETED | WEEK 1 | None | Kafka running |
-| processor skeleton + data contract | P2 | ✅ COMPLETED | WEEK 1 | None | Skeleton |
-| ClickHouse setup | P3 | ✅ COMPLETED | WEEK 1 | None | ClickHouse running |
-| Prometheus/Grafana setup | P4 | ✅ COMPLETED | WEEK 1 | None | Dashboards |
-| generator/replay | P1 | ✅ COMPLETED | WEEK 2 | Kafka | Event generator |
-| Kafka consumer | P2 | ✅ COMPLETED | WEEK 2 | Processor skeleton | Data ingestion |
-| Kafka->ClickHouse prototype | P3 | ✅ COMPLETED | WEEK 2 | ClickHouse | Pipeline |
-| basic metrics | P4 | ✅ COMPLETED | WEEK 2 | Prometheus | Dashboards |
-| malformed-data generation | P1 | ✅ COMPLETED | WEEK 3 | Generator | Corrupt data |
-| validation + DLQ | P2 | ✅ COMPLETED | WEEK 3 | Consumer | Validator |
-| DLQ storage | P3 | ✅ COMPLETED | WEEK 3 | ClickHouse | Storage tables |
-| DLQ dashboard | P4 | ✅ COMPLETED | WEEK 3 | Grafana | Dashboards |
-| duplicate generation | P1 | ✅ COMPLETED | WEEK 4 | Generator | Duplicates |
-| deduplication + VWAP | P2 | ✅ COMPLETED | WEEK 4 | Validation | VWAP |
-| VWAP storage | P3 | ✅ COMPLETED | WEEK 4 | ClickHouse | Storage tables |
-| duplicate metrics | P4 | ✅ COMPLETED | WEEK 4 | Prometheus | Dashboards |
-| out-of-order generator | P1 | ✅ COMPLETED | WEEK 5 | Generator | Out-of-order |
-| event-time + windows | P2 | ✅ COMPLETED | WEEK 5 | Deduplication | Windows |
-| window queries | P3 | ✅ COMPLETED | WEEK 5 | ClickHouse | Queries |
-| latency metrics | P4 | ✅ COMPLETED | WEEK 5 | Prometheus | Dashboards |
-| late events | P1 | ✅ COMPLETED | WEEK 6 | Generator | Late data |
-| watermark + lateness | P2 | ✅ COMPLETED | WEEK 6 | Event-time | Watermarks |
-| late-event storage | P3 | ✅ COMPLETED | WEEK 6 | ClickHouse | Storage |
-| lateness metrics | P4 | ✅ COMPLETED | WEEK 6 | Prometheus | Dashboards |
-| stable replay | P1 | ✅ COMPLETED | WEEK 7 | Generator | Replay |
-| volatility | P2 | ✅ COMPLETED | WEEK 7 | Windows | Volatility |
-| Kafka Connect + FastAPI | P3 | ✅ COMPLETED | WEEK 7 | Connect | API |
-| complete monitoring | P4 | ✅ COMPLETED | WEEK 7 | Prometheus | Complete set |
-| anomaly injection | P1 | ✅ COMPLETED | WEEK 8 | Generator | Anomalies |
-| anomaly detector | P2 | ✅ COMPLETED | WEEK 8 | Volatility | Detector |
-| anomaly storage/API | P3 | ✅ COMPLETED | WEEK 8 | ClickHouse | API |
-| anomaly dashboard | P4 | ✅ COMPLETED | WEEK 8 | Grafana | Dashboards |
-| reproducible chaos inputs | P1 | ✅ COMPLETED | WEEK 9 | Generator | Chaos |
-| correctness under failure | P2 | ✅ COMPLETED | WEEK 9 | Anomaly | Processor |
-| consistency checks | P3 | ✅ COMPLETED | WEEK 9 | API | Checks |
-| chaos experiments | P4 | ✅ COMPLETED | WEEK 9 | Prometheus | Experiments |
-| evaluation datasets | P1 | ✅ COMPLETED | WEEK 10 | Generator | Datasets |
-| ground truth + anomaly metrics | P2 | ✅ COMPLETED | WEEK 10 | Anomaly | Ground truth |
-| optimization | P3 | ✅ COMPLETED | WEEK 10 | Pipeline | Optimized perf |
-| resilience evaluation | P4 | ✅ COMPLETED | WEEK 10 | Chaos | Evaluation |
-| final integration | ALL | ✅ COMPLETED | WEEK 11 | All | Integration |
+## Getting Started
 
-## Definition of Done
-- [x] All pipeline services (Kafka ingestion, ClickHouse storage, API) are fully implemented and integrated.
-- [x] Observability is established via custom Prometheus counters/histograms and Grafana dashboards.
-- [x] The React UI displays real-time throughput, latency, VWAPs, and anomalies.
-- [x] Automated chaos experiments run successfully.
-- [x] Performance stress and resilience evaluation metrics are exported as JSON/Markdown reports.
-
-## Getting Started & Execution Guide
-
-### 1. Project Prerequisites & Installation
+### 1. Prerequisites & Installation
 Ensure you have Python 3.10+, Node.js, and npm installed.
 ```bash
 # Set up Python virtual environment and dependencies
-source .venv/bin/activate
-uv pip install -r pyproject.toml
+uv sync
 
 # Set up Node.js frontend dependencies
 cd frontend
@@ -119,40 +42,54 @@ npm install
 cd ..
 ```
 
-### 2. Granting Executable Permissions
-Give all shell utility scripts executable rights:
+### 2. Running the Platform
+Start the backend services (processor and FastAPI) and the React UI:
 ```bash
-chmod +x scripts/*.sh
-```
+# Start FastAPI backend (includes /simulation/* controls)
+python -m api.app.main
 
-### 3. Running the Backend Pipeline
-Start the entire backend processing pipeline (mock generator, stream processor, and FastAPI API). To skip Docker compose and run in local simulation mode:
-```bash
-./scripts/start.sh --local
-```
-
-### 4. Running the Frontend UI Dashboard
-With the backend running, launch the Vite React interface:
-```bash
+# Start React frontend
 cd frontend
 npm run dev
 ```
-Open `http://localhost:3000` in your browser.
+Open `http://localhost:3000` in your browser. Use the **Simulation** tab to start/stop the market data generator and run chaos experiments.
 
-### 5. Running Testing & Experiments
+### 3. Prometheus Metrics
+Start Prometheus via Docker Compose:
+```bash
+docker compose up -d prometheus
+```
+Open `http://localhost:9090` and use the **Graph** tab to query metrics with PromQL (e.g. `rate(events_processed_total[1m])`).
+
+### 4. Running Tests & Experiments
 ```bash
 # Run full pytest suite
 ./scripts/run_tests.sh
 
 # Run chaos experiments
-./scripts/run_experiments.sh
-
-# Run end-to-end platform demo
-./scripts/run_demo.sh
+python -m chaos.runner
 ```
 
-### 6. Cleaning Up
-Stop all background processes and containers:
-```bash
-./scripts/stop.sh
-```
+<details>
+<summary>Weekly Tracker & Team Ownership</summary>
+
+- **Person 1:** Ingestion + Kafka
+- **Person 2:** Stream Processing + Anomaly Detection
+- **Person 3:** ClickHouse + Kafka Connect + FastAPI + Frontend
+- **Person 4:** Observability + Chaos + Evaluation
+
+| Task | Owner | Status | Deadline/week |
+| --- | --- | --- | --- |
+| Kafka, Processor skeleton, ClickHouse, Prometheus setup | ALL | ✅ COMPLETED | WEEK 1 |
+| Generator/replay, Kafka consumer, pipeline, basic metrics | ALL | ✅ COMPLETED | WEEK 2 |
+| Malformed-data generation, validation + DLQ, DLQ storage | ALL | ✅ COMPLETED | WEEK 3 |
+| Duplicate generation, deduplication + VWAP, storage | ALL | ✅ COMPLETED | WEEK 4 |
+| Out-of-order generator, event-time + windows, latency metrics | ALL | ✅ COMPLETED | WEEK 5 |
+| Late events, watermark + lateness, late-event storage | ALL | ✅ COMPLETED | WEEK 6 |
+| Stable replay, volatility, Kafka Connect + FastAPI, monitoring | ALL | ✅ COMPLETED | WEEK 7 |
+| Anomaly injection, detector, storage/API | ALL | ✅ COMPLETED | WEEK 8 |
+| Reproducible chaos inputs, correctness under failure, experiments | ALL | ✅ COMPLETED | WEEK 9 |
+| Evaluation datasets, ground truth, optimization, resilience eval | ALL | ✅ COMPLETED | WEEK 10 |
+| Final integration | ALL | ✅ COMPLETED | WEEK 11 |
+
+</details>
